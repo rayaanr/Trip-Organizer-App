@@ -19,7 +19,7 @@ export const NAV_ITEMS = [
   { href: "/members", label: "Members", icon: Users, enabled: true },
   { href: "/groups", label: "Groups", icon: Tags, enabled: true },
   { href: "/config", label: "Config", icon: SlidersHorizontal, enabled: true },
-  { href: "/payments", label: "Payments", icon: Wallet, enabled: false },
+  { href: "/payments", label: "Payments", icon: Wallet, enabled: true },
   { href: "/tasks", label: "Tasks", icon: ListChecks, enabled: false },
   { href: "/reports", label: "Reports", icon: FileText, enabled: false },
 ];

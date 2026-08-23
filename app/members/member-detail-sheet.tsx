@@ -24,6 +24,7 @@ import {
   suggestPickupLocation,
 } from "@/app/members/actions";
 import { listMemberCharges } from "@/app/config/actions";
+import { getMemberBalance, listPayments } from "@/app/payments/actions";
 import { SponsorshipSection } from "@/app/members/sponsorship-section";
 import { X, Plus } from "lucide-react";
 import type {
@@ -36,10 +37,12 @@ import type {
   MemberSessionParticipation,
   MemberSponsorship,
   ParticipationStatus,
+  PaymentTransaction,
   SponsorshipCoverage,
 } from "@/app/generated/prisma/client";
 
 type ChargeWithRelations = MemberCharge & { costComponent: CostComponent; payer: Member | null };
+type Balance = { totalCharged: number; totalPaid: number; balance: number };
 
 const STATUSES: ParticipationStatus[] = ["PARTICIPATING", "NOT_PARTICIPATING", "TENTATIVE", "WAITLISTED"];
 
@@ -81,11 +84,15 @@ export function MemberDetailSheet({
   const [pickupValue, setPickupValue] = useState(member?.participations[0]?.pickupLocationOverride ?? "");
   const [pickupSuggestion, setPickupSuggestion] = useState<string | null>(null);
   const [charges, setCharges] = useState<ChargeWithRelations[]>([]);
+  const [balance, setBalance] = useState<Balance | null>(null);
+  const [payments, setPayments] = useState<PaymentTransaction[]>([]);
 
   const memberId = member?.id;
   useEffect(() => {
     if (!memberId) return;
     listMemberCharges(memberId, sessionId).then(setCharges);
+    getMemberBalance(memberId, sessionId).then(setBalance);
+    listPayments(sessionId, memberId).then(setPayments);
   }, [memberId, sessionId]);
 
   if (!member) return null;
@@ -271,6 +278,35 @@ export function MemberDetailSheet({
                       {c.amount}
                       {c.payer && c.payer.id !== c.memberId && ` — paid by ${c.payer.fullName}`}
                     </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <Label>Balance</Label>
+            {balance && (
+              <div className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-sm tabular-nums">
+                <span className="text-muted-foreground">
+                  Charged {balance.totalCharged.toFixed(2)} — Paid {balance.totalPaid.toFixed(2)}
+                </span>
+                <span className="font-medium">{balance.balance.toFixed(2)}</span>
+              </div>
+            )}
+            {payments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No payments recorded yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {payments.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-sm">
+                    <span className="text-muted-foreground">
+                      {new Date(p.date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                      {p.method && ` — ${p.method}`}
+                    </span>
+                    <span className="tabular-nums font-medium">{p.amount.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
