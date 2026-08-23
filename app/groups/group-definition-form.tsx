@@ -86,7 +86,7 @@ export function GroupDefinitionForm({ definition }: { definition?: GroupDefiniti
             <Label>Kind</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as GroupKind)}>
               <SelectTrigger className="w-full">
-                <SelectValue />
+                <SelectValue>{(v: GroupKind) => KINDS.find((k) => k.value === v)?.label ?? v}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {KINDS.map((k) => (

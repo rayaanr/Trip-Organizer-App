@@ -23,14 +23,18 @@ import {
   setPickupOverride,
   suggestPickupLocation,
 } from "@/app/members/actions";
+import { SponsorshipSection } from "@/app/members/sponsorship-section";
 import { X, Plus } from "lucide-react";
 import type {
+  CostComponent,
   GroupDefinition,
   GroupValue,
   Member,
   MemberGroupAssignment,
   MemberSessionParticipation,
+  MemberSponsorship,
   ParticipationStatus,
+  SponsorshipCoverage,
 } from "@/app/generated/prisma/client";
 
 const STATUSES: ParticipationStatus[] = ["PARTICIPATING", "NOT_PARTICIPATING", "TENTATIVE", "WAITLISTED"];
@@ -40,16 +44,28 @@ type MemberWithRelations = Member & {
   groupAssignments: (MemberGroupAssignment & { groupValue: GroupValue & { groupDefinition: GroupDefinition } })[];
 };
 
+type SponsorshipWithRelations = MemberSponsorship & {
+  dependent: Member;
+  sponsor: Member;
+  coverage: (SponsorshipCoverage & { costComponent: CostComponent | null })[];
+};
+
 export function MemberDetailSheet({
   member,
   sessionId,
   assignableDefinitions,
+  allMembers,
+  sponsorships,
+  costComponents,
   open,
   onOpenChange,
 }: {
   member: MemberWithRelations | null;
   sessionId: string;
   assignableDefinitions: (GroupDefinition & { values: GroupValue[] })[];
+  allMembers: MemberWithRelations[];
+  sponsorships: SponsorshipWithRelations[];
+  costComponents: CostComponent[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -129,7 +145,7 @@ export function MemberDetailSheet({
               disabled={isPending}
             >
               <SelectTrigger className="w-full">
-                <SelectValue />
+                <SelectValue>{(v: ParticipationStatus) => v.replace("_", " ")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {STATUSES.map((s) => (
@@ -216,6 +232,16 @@ export function MemberDetailSheet({
               </Button>
             </div>
           </div>
+
+          <Separator />
+
+          <SponsorshipSection
+            member={member}
+            sessionId={sessionId}
+            allMembers={allMembers}
+            sponsorships={sponsorships}
+            costComponents={costComponents}
+          />
 
           <Separator />
 

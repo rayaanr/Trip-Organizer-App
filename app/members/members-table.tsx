@@ -11,17 +11,26 @@ import { MemberDetailSheet } from "@/app/members/member-detail-sheet";
 import { bulkAssignGroup, bulkSetParticipation } from "@/app/members/actions";
 import { cn } from "@/lib/utils";
 import type {
+  CostComponent,
   GroupDefinition,
   GroupValue,
   Member,
   MemberGroupAssignment,
   MemberSessionParticipation,
+  MemberSponsorship,
   ParticipationStatus,
+  SponsorshipCoverage,
 } from "@/app/generated/prisma/client";
 
 type MemberWithRelations = Member & {
   participations: MemberSessionParticipation[];
   groupAssignments: (MemberGroupAssignment & { groupValue: GroupValue & { groupDefinition: GroupDefinition } })[];
+};
+
+type SponsorshipWithRelations = MemberSponsorship & {
+  dependent: Member;
+  sponsor: Member;
+  coverage: (SponsorshipCoverage & { costComponent: CostComponent | null })[];
 };
 
 const STATUSES: ParticipationStatus[] = ["PARTICIPATING", "NOT_PARTICIPATING", "TENTATIVE", "WAITLISTED"];
@@ -38,11 +47,15 @@ export function MembersTable({
   sessionId,
   rootDefs,
   assignableDefinitions,
+  sponsorships,
+  costComponents,
 }: {
   members: MemberWithRelations[];
   sessionId: string;
   rootDefs: (GroupDefinition & { values: GroupValue[] })[];
   assignableDefinitions: (GroupDefinition & { values: GroupValue[] })[];
+  sponsorships: SponsorshipWithRelations[];
+  costComponents: CostComponent[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -112,7 +125,9 @@ export function MembersTable({
         <span className="text-sm font-medium text-muted-foreground">Filter:</span>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter((v as ParticipationStatus | "ALL") ?? "ALL")}>
           <SelectTrigger size="sm" className="w-[170px]">
-            <SelectValue placeholder="Status" />
+            <SelectValue placeholder="Status">
+              {(v: ParticipationStatus | "ALL") => (v === "ALL" ? "All statuses" : v.replace("_", " "))}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All statuses</SelectItem>
@@ -125,7 +140,16 @@ export function MembersTable({
         </Select>
         <Select value={rootGroupFilter} onValueChange={(v) => setRootGroupFilter(v ?? "ALL")}>
           <SelectTrigger size="sm" className="w-[190px]">
-            <SelectValue placeholder="Root group" />
+            <SelectValue placeholder="Root group">
+              {(v: string) => {
+                if (v === "ALL") return "All root groups";
+                for (const d of rootDefs) {
+                  const match = d.values.find((val) => val.id === v);
+                  if (match) return `${d.name}: ${match.label}`;
+                }
+                return v;
+              }}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All root groups</SelectItem>
@@ -260,6 +284,9 @@ export function MembersTable({
         member={activeMember}
         sessionId={sessionId}
         assignableDefinitions={assignableDefinitions}
+        allMembers={members}
+        sponsorships={sponsorships}
+        costComponents={costComponents}
         open={!!activeMember}
         onOpenChange={(o) => !o && setActiveMemberId(null)}
       />

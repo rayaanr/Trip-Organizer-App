@@ -200,7 +200,9 @@ export function ImportWizard({
                     }
                   >
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Not mapped" />
+                      <SelectValue placeholder="Not mapped">
+                        {(v: string) => (v === "__none__" ? "Not mapped" : v)}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">Not mapped</SelectItem>

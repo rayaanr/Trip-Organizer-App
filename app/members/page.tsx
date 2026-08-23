@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCurrentSession } from "@/lib/current-session";
 import { listMembers, listAssignableGroupValues, listRootGroupValues } from "@/app/members/actions";
+import { listSponsorshipsForSession, listCostComponentsForSession } from "@/app/sponsorships/actions";
 import { MemberForm } from "@/app/members/member-form";
 import { MembersTable } from "@/app/members/members-table";
 import { Button } from "@/components/ui/button";
@@ -23,10 +24,12 @@ export default async function MembersPage() {
     );
   }
 
-  const [members, assignableDefinitions, rootDefs] = await Promise.all([
+  const [members, assignableDefinitions, rootDefs, sponsorships, costComponents] = await Promise.all([
     listMembers(session.id),
     listAssignableGroupValues(session.id),
     listRootGroupValues(),
+    listSponsorshipsForSession(session.id),
+    listCostComponentsForSession(session.id),
   ]);
 
   return (
@@ -57,6 +60,8 @@ export default async function MembersPage() {
           sessionId={session.id}
           rootDefs={rootDefs}
           assignableDefinitions={assignableDefinitions}
+          sponsorships={sponsorships}
+          costComponents={costComponents}
         />
       )}
     </div>
