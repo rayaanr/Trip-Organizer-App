@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -23,6 +23,7 @@ import {
   setPickupOverride,
   suggestPickupLocation,
 } from "@/app/members/actions";
+import { listMemberCharges } from "@/app/config/actions";
 import { SponsorshipSection } from "@/app/members/sponsorship-section";
 import { X, Plus } from "lucide-react";
 import type {
@@ -30,12 +31,15 @@ import type {
   GroupDefinition,
   GroupValue,
   Member,
+  MemberCharge,
   MemberGroupAssignment,
   MemberSessionParticipation,
   MemberSponsorship,
   ParticipationStatus,
   SponsorshipCoverage,
 } from "@/app/generated/prisma/client";
+
+type ChargeWithRelations = MemberCharge & { costComponent: CostComponent; payer: Member | null };
 
 const STATUSES: ParticipationStatus[] = ["PARTICIPATING", "NOT_PARTICIPATING", "TENTATIVE", "WAITLISTED"];
 
@@ -76,6 +80,13 @@ export function MemberDetailSheet({
   const [relationLabel, setRelationLabel] = useState("");
   const [pickupValue, setPickupValue] = useState(member?.participations[0]?.pickupLocationOverride ?? "");
   const [pickupSuggestion, setPickupSuggestion] = useState<string | null>(null);
+  const [charges, setCharges] = useState<ChargeWithRelations[]>([]);
+
+  const memberId = member?.id;
+  useEffect(() => {
+    if (!memberId) return;
+    listMemberCharges(memberId, sessionId).then(setCharges);
+  }, [memberId, sessionId]);
 
   if (!member) return null;
 
@@ -242,6 +253,29 @@ export function MemberDetailSheet({
             sponsorships={sponsorships}
             costComponents={costComponents}
           />
+
+          <Separator />
+
+          <div className="space-y-2">
+            <Label>Charges</Label>
+            {charges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No charges computed yet — run Recalculate Charges in Session Config.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {charges.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-sm">
+                    <span>{c.costComponent.name}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {c.amount}
+                      {c.payer && c.payer.id !== c.memberId && ` — paid by ${c.payer.fullName}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <Separator />
 
