@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tour Planner
 
-## Getting Started
+A local-first, single-user web app for planning recurring group trips (family/team/department outings). One organizer uses it to track who's participating each year, what groups/roles they belong to, what everyone owes, tasks/responsibilities, and printable/shareable reports.
 
-First, run the development server:
+## Features
+
+- **Sessions** — each trip/event instance (e.g. "Annual Trip 2026"); almost everything is scoped to the current session
+- **Members & Groups** — manual member management plus a spreadsheet import wizard (.csv/.xlsx/.xls), and a flexible group/tag system (root/family groups, tags like age group, responsibility teams)
+- **Sponsorship** — one member can cover specific cost components for another, fully or partially
+- **Session Config & Pricing** — configurable cost components priced by a matrix of group dimensions, with a pricing engine that computes each participating member's charges (sponsorship-aware)
+- **Payments** — transaction history and live balance tracking, with overdue flagging against a session payment due date
+- **Tasks** — a kanban-style board with checklists, assignees, and comments
+- **Reports** — Member Summary and Group Broadcast reports, exportable as PNG or PDF for printing or sharing (e.g. over WhatsApp)
+- **Dashboard** — read-only, at-a-glance summary of participation, financials, tasks, and group breakdowns, with links into filtered views of each module
+
+## Tech stack
+
+- **Framework**: Next.js (App Router), TypeScript
+- **Database**: SQLite via Prisma ORM
+- **UI**: Tailwind CSS + shadcn/ui (built on Base UI)
+- **Reports**: HTML templates rendered to PDF/PNG via Playwright
+
+## Getting started
+
+Install dependencies and apply the database migrations:
+
+```bash
+npm install
+npx prisma migrate deploy
+```
+
+Then start the dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) — it redirects to the Dashboard. Create a session under **Sessions** to get started.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` — start the dev server (Turbopack)
+- `npm run build` — production build (also runs a full TypeScript check)
+- `npm run start` — run a production build
+- `npm run lint` — ESLint
+- `npx prisma migrate dev --name <description>` — create and apply a migration after editing `prisma/schema.prisma`
+- `npx prisma generate` — regenerate the Prisma client after schema/generator changes
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `CLAUDE.md` for architecture notes and known gotchas. `docs/00-OVERVIEW.md` through `docs/08-dashboard.md` are the original phase-by-phase planning docs the data model and feature scope were built from.
