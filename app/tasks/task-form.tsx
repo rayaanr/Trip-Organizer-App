@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -17,19 +18,24 @@ import {
 } from "@/components/ui/dialog";
 import { createTask, updateTask } from "@/app/tasks/actions";
 import { Plus } from "lucide-react";
-import type { Task } from "@/app/generated/prisma/client";
+import type { GroupDefinition, GroupValue, Task } from "@/app/generated/prisma/client";
 
 export function TaskForm({
   sessionId,
   task,
+  responsibilityGroups,
   trigger,
 }: {
   sessionId: string;
   task?: Task;
+  responsibilityGroups?: (GroupValue & { groupDefinition: GroupDefinition })[];
   trigger?: React.ReactElement;
 }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [responsibilityGroupValueId, setResponsibilityGroupValueId] = useState(
+    task?.responsibilityGroupValueId ?? "__none__",
+  );
   const router = useRouter();
   const isEdit = !!task;
 
@@ -39,6 +45,7 @@ export function TaskForm({
     const priority = (formData.get("priority") as string) || undefined;
     const dueDate = (formData.get("dueDate") as string) || undefined;
     const category = (formData.get("category") as string) || undefined;
+    const responsibilityId = responsibilityGroupValueId === "__none__" ? null : responsibilityGroupValueId;
 
     if (!title.trim()) {
       toast.error("Title is required.");
@@ -47,10 +54,25 @@ export function TaskForm({
 
     startTransition(async () => {
       if (isEdit) {
-        await updateTask(task.id, { title, description, priority, dueDate, category });
+        await updateTask(task.id, {
+          title,
+          description,
+          priority,
+          dueDate,
+          category,
+          responsibilityGroupValueId: responsibilityId,
+        });
         toast.success("Task updated.");
       } else {
-        await createTask({ sessionId, title, description, priority, dueDate, category });
+        await createTask({
+          sessionId,
+          title,
+          description,
+          priority,
+          dueDate,
+          category,
+          responsibilityGroupValueId: responsibilityId ?? undefined,
+        });
         toast.success("Task created.");
       }
       setOpen(false);
@@ -102,6 +124,36 @@ export function TaskForm({
             <Label htmlFor="category">Category</Label>
             <Input id="category" name="category" placeholder="Logistics, Food, ..." defaultValue={task?.category ?? ""} />
           </div>
+          {responsibilityGroups && responsibilityGroups.length > 0 && (
+            <div className="space-y-2">
+              <Label>Linked responsibility group</Label>
+              <Select value={responsibilityGroupValueId} onValueChange={(v) => setResponsibilityGroupValueId(v ?? "__none__")}>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(v: string) =>
+                      v === "__none__"
+                        ? "None"
+                        : (() => {
+                            const g = responsibilityGroups.find((g) => g.id === v);
+                            return g ? `${g.groupDefinition.name}: ${g.label}` : v;
+                          })()
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">None</SelectItem>
+                  {responsibilityGroups.map((g) => (
+                    <SelectItem key={g.id} value={g.id}>
+                      {g.groupDefinition.name}: {g.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Shown on that group&apos;s broadcast report as the linked responsibility.
+              </p>
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={isPending}>
               {isEdit ? "Save changes" : "Create task"}

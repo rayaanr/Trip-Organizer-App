@@ -59,16 +59,17 @@ enum TaskStatus {
 // ---------- Phase 1: Sessions & Group Library ----------
 
 model Session {
-  id         String        @id @default(cuid())
-  name       String
-  year       Int
-  status     SessionStatus @default(PLANNING)
-  startDate  DateTime?
-  endDate    DateTime?
-  location   String?
-  notes      String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  name           String
+  year           Int
+  status         SessionStatus @default(PLANNING)
+  startDate      DateTime?
+  endDate        DateTime?
+  location       String?
+  paymentDueDate DateTime?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   groupDefinitions GroupDefinition[]
   groupAssignments MemberGroupAssignment[]
@@ -91,7 +92,7 @@ model GroupDefinition {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  values             GroupValue[]
+  values                  GroupValue[]
   costComponentDimensions CostComponentDimension[]
 }
 
@@ -104,50 +105,51 @@ model GroupValue {
 
   memberAssignments MemberGroupAssignment[]
   rateKeys          CostComponentRateKey[]
+  responsibleTasks  Task[]
 }
 
 // ---------- Phase 2: Members ----------
 
 model Member {
-  id             String  @id @default(cuid())
+  id             String    @id @default(cuid())
   fullName       String
   nicNo          String?
   dob            DateTime?
   phone          String?
   pickupLocation String?
   notes          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  groupAssignments   MemberGroupAssignment[]
-  participations     MemberSessionParticipation[]
-  sponsorshipsAsDependent MemberSponsorship[] @relation("DependentSponsorships")
-  sponsorshipsAsSponsor   MemberSponsorship[] @relation("SponsorSponsorships")
-  charges            MemberCharge[]        @relation("MemberCharges")
-  chargesPaid        MemberCharge[]        @relation("PayerCharges")
-  payments           PaymentTransaction[]
-  taskAssignments    TaskAssignee[]
+  groupAssignments        MemberGroupAssignment[]
+  participations          MemberSessionParticipation[]
+  sponsorshipsAsDependent MemberSponsorship[]          @relation("DependentSponsorships")
+  sponsorshipsAsSponsor   MemberSponsorship[]          @relation("SponsorSponsorships")
+  charges                 MemberCharge[]               @relation("MemberCharges")
+  chargesPaid             MemberCharge[]               @relation("PayerCharges")
+  payments                PaymentTransaction[]
+  taskAssignments         TaskAssignee[]
 }
 
 model MemberGroupAssignment {
-  id             String    @id @default(cuid())
-  memberId       String
-  member         Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  sessionId      String
-  session        Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  groupValueId   String
-  groupValue     GroupValue @relation(fields: [groupValueId], references: [id], onDelete: Cascade)
-  assignedAt     DateTime  @default(now())
-  relationLabel  String?
+  id            String     @id @default(cuid())
+  memberId      String
+  member        Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId     String
+  session       Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  groupValueId  String
+  groupValue    GroupValue @relation(fields: [groupValueId], references: [id], onDelete: Cascade)
+  assignedAt    DateTime   @default(now())
+  relationLabel String?
 }
 
 model MemberSessionParticipation {
-  id                     String               @id @default(cuid())
+  id                     String              @id @default(cuid())
   memberId               String
-  member                 Member               @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  member                 Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
   sessionId              String
-  session                Session              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  status                 ParticipationStatus  @default(TENTATIVE)
+  session                Session             @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status                 ParticipationStatus @default(TENTATIVE)
   pickupLocationOverride String?
   decidedAt              DateTime?
   notes                  String?
@@ -165,28 +167,28 @@ model ImportTemplate {
 // ---------- Phase 3: Sponsorship ----------
 
 model MemberSponsorship {
-  id                String   @id @default(cuid())
+  id                String  @id @default(cuid())
   sessionId         String
-  session           Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session           Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   dependentMemberId String
-  dependent         Member   @relation("DependentSponsorships", fields: [dependentMemberId], references: [id], onDelete: Cascade)
+  dependent         Member  @relation("DependentSponsorships", fields: [dependentMemberId], references: [id], onDelete: Cascade)
   sponsorMemberId   String
-  sponsor           Member   @relation("SponsorSponsorships", fields: [sponsorMemberId], references: [id], onDelete: Cascade)
+  sponsor           Member  @relation("SponsorSponsorships", fields: [sponsorMemberId], references: [id], onDelete: Cascade)
   relationshipNote  String?
-  coversCustodial   Boolean  @default(false)
+  coversCustodial   Boolean @default(false)
   notes             String?
 
   coverage SponsorshipCoverage[]
 }
 
 model SponsorshipCoverage {
-  id               String            @id @default(cuid())
-  sponsorshipId    String
-  sponsorship      MemberSponsorship @relation(fields: [sponsorshipId], references: [id], onDelete: Cascade)
-  costComponentId  String?
-  costComponent    CostComponent?    @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
-  coverageType     CoverageType
-  amount           Float?
+  id              String            @id @default(cuid())
+  sponsorshipId   String
+  sponsorship     MemberSponsorship @relation(fields: [sponsorshipId], references: [id], onDelete: Cascade)
+  costComponentId String?
+  costComponent   CostComponent?    @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
+  coverageType    CoverageType
+  amount          Float?
 }
 
 // ---------- Phase 4: Session Config & Pricing ----------
@@ -200,9 +202,9 @@ model CostComponent {
   appliesPer AppliesPer @default(PER_MEMBER)
   notes      String?
 
-  dimensions CostComponentDimension[]
-  rates      CostComponentRate[]
-  charges    MemberCharge[]
+  dimensions          CostComponentDimension[]
+  rates               CostComponentRate[]
+  charges             MemberCharge[]
   sponsorshipCoverage SponsorshipCoverage[]
 }
 
@@ -263,18 +265,20 @@ model PaymentTransaction {
 // ---------- Phase 6: Tasks ----------
 
 model Task {
-  id          String     @id @default(cuid())
-  sessionId   String
-  session     Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  title       String
-  description String?
-  status      TaskStatus @default(NOT_STARTED)
-  priority    String?
-  dueDate     DateTime?
-  category    String?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  completedAt DateTime?
+  id                         String      @id @default(cuid())
+  sessionId                  String
+  session                    Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  title                      String
+  description                String?
+  status                     TaskStatus  @default(NOT_STARTED)
+  priority                   String?
+  dueDate                    DateTime?
+  category                   String?
+  responsibilityGroupValueId String?
+  responsibilityGroupValue   GroupValue? @relation(fields: [responsibilityGroupValueId], references: [id], onDelete: SetNull)
+  createdAt                  DateTime    @default(now())
+  updatedAt                  DateTime    @updatedAt
+  completedAt                DateTime?
 
   assignees      TaskAssignee[]
   checklistItems TaskChecklistItem[]

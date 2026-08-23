@@ -10,6 +10,7 @@ export async function buildDashboard(sessionId: string) {
     activeSponsorshipCount,
     tasks,
     groupAssignments,
+    sessionRow,
   ] = await Promise.all([
     prisma.member.count(),
     prisma.memberSessionParticipation.findMany({ where: { sessionId } }),
@@ -23,6 +24,7 @@ export async function buildDashboard(sessionId: string) {
       },
       include: { groupValue: { include: { groupDefinition: true } } },
     }),
+    prisma.session.findUniqueOrThrow({ where: { id: sessionId }, select: { paymentDueDate: true } }),
   ]);
 
   // --- Participation ---
@@ -38,6 +40,8 @@ export async function buildDashboard(sessionId: string) {
   const totalCharged = sessionBalances.reduce((s, b) => s + b.totalCharged, 0);
   const totalCollected = sessionBalances.reduce((s, b) => s + b.totalPaid, 0);
   const outstandingMembers = sessionBalances.filter((b) => b.balance > 0);
+  const isPastDue = !!sessionRow.paymentDueDate && sessionRow.paymentDueDate.getTime() < Date.now();
+  const overdueBalanceCount = isPastDue ? outstandingMembers.length : 0;
 
   // --- Tasks ---
   const taskStatusCounts: Record<TaskStatus, number> = {
@@ -81,6 +85,8 @@ export async function buildDashboard(sessionId: string) {
       totalCollected,
       totalOutstanding: totalCharged - totalCollected,
       outstandingCount: outstandingMembers.length,
+      overdueBalanceCount,
+      paymentDueDate: sessionRow.paymentDueDate,
       activeSponsorshipCount,
     },
     tasks: {

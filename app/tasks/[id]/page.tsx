@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getTask, listAllMembers } from "@/app/tasks/actions";
+import { getTask, listAllMembers, listResponsibilityGroupValues } from "@/app/tasks/actions";
 import { TaskDetail } from "@/app/tasks/[id]/task-detail";
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -8,5 +8,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
   if (!task) notFound();
 
-  return <TaskDetail task={task} allMembers={allMembers} />;
+  const responsibilityGroups = await listResponsibilityGroupValues(task.sessionId);
+
+  return <TaskDetail task={task} allMembers={allMembers} responsibilityGroups={responsibilityGroups} />;
 }

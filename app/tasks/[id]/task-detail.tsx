@@ -25,6 +25,8 @@ import {
 import { ArrowLeft, Trash2, X, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
+  GroupDefinition,
+  GroupValue,
   Member,
   Task,
   TaskAssignee,
@@ -41,7 +43,15 @@ type TaskWithRelations = Task & {
 
 const STATUSES: TaskStatus[] = ["NOT_STARTED", "IN_PROGRESS", "DONE", "BLOCKED"];
 
-export function TaskDetail({ task, allMembers }: { task: TaskWithRelations; allMembers: Member[] }) {
+export function TaskDetail({
+  task,
+  allMembers,
+  responsibilityGroups,
+}: {
+  task: TaskWithRelations;
+  allMembers: Member[];
+  responsibilityGroups: (GroupValue & { groupDefinition: GroupDefinition })[];
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [newChecklistLabel, setNewChecklistLabel] = useState("");
@@ -145,7 +155,12 @@ export function TaskDetail({ task, allMembers }: { task: TaskWithRelations; allM
           {task.description && <p className="text-sm text-muted-foreground">{task.description}</p>}
         </div>
         <div className="flex shrink-0 gap-2">
-          <TaskForm sessionId={task.sessionId} task={task} trigger={<Button variant="outline" size="sm">Edit</Button>} />
+          <TaskForm
+            sessionId={task.sessionId}
+            task={task}
+            responsibilityGroups={responsibilityGroups}
+            trigger={<Button variant="outline" size="sm">Edit</Button>}
+          />
           <Button variant="outline" size="sm" onClick={handleDeleteTask} disabled={isPending}>
             <Trash2 className="size-4" />
           </Button>

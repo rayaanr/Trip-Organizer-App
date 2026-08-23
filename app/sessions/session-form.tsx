@@ -31,6 +31,7 @@ export function SessionForm({ session }: { session?: Session }) {
     const startDate = (formData.get("startDate") as string) || undefined;
     const endDate = (formData.get("endDate") as string) || undefined;
     const location = (formData.get("location") as string) || undefined;
+    const paymentDueDate = (formData.get("paymentDueDate") as string) || undefined;
     const notes = (formData.get("notes") as string) || undefined;
 
     if (!name.trim() || !year) {
@@ -40,10 +41,10 @@ export function SessionForm({ session }: { session?: Session }) {
 
     startTransition(async () => {
       if (isEdit) {
-        await updateSession(session.id, { name, year, startDate, endDate, location, notes });
+        await updateSession(session.id, { name, year, startDate, endDate, location, paymentDueDate, notes });
         toast.success("Session updated.");
       } else {
-        await createSession({ name, year, startDate, endDate, location, notes });
+        await createSession({ name, year, startDate, endDate, location, paymentDueDate, notes });
         toast.success("Session created.");
       }
       setOpen(false);
@@ -112,6 +113,16 @@ export function SessionForm({ session }: { session?: Session }) {
                 defaultValue={session?.endDate ? session.endDate.toISOString().slice(0, 10) : ""}
               />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="paymentDueDate">Payment due date</Label>
+            <Input
+              id="paymentDueDate"
+              name="paymentDueDate"
+              type="date"
+              defaultValue={session?.paymentDueDate ? session.paymentDueDate.toISOString().slice(0, 10) : ""}
+            />
+            <p className="text-xs text-muted-foreground">Used to flag outstanding balances as overdue.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="notes">Notes</Label>

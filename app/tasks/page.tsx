@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCurrentSession } from "@/lib/current-session";
-import { listTasks } from "@/app/tasks/actions";
+import { listTasks, listResponsibilityGroupValues } from "@/app/tasks/actions";
 import { TaskForm } from "@/app/tasks/task-form";
 import { TaskBoard } from "@/app/tasks/task-board";
 
@@ -26,7 +26,10 @@ export default async function TasksPage({
     );
   }
 
-  const tasks = await listTasks(session.id);
+  const [tasks, responsibilityGroups] = await Promise.all([
+    listTasks(session.id),
+    listResponsibilityGroupValues(session.id),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6">
@@ -37,7 +40,7 @@ export default async function TasksPage({
             {session.name} ({session.year})
           </p>
         </div>
-        <TaskForm sessionId={session.id} />
+        <TaskForm sessionId={session.id} responsibilityGroups={responsibilityGroups} />
       </div>
 
       {tasks.length === 0 ? (

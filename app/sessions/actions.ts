@@ -19,6 +19,7 @@ export async function createSession(data: {
   startDate?: string;
   endDate?: string;
   location?: string;
+  paymentDueDate?: string;
   notes?: string;
 }) {
   const session = await prisma.session.create({
@@ -28,6 +29,7 @@ export async function createSession(data: {
       startDate: data.startDate ? new Date(data.startDate) : null,
       endDate: data.endDate ? new Date(data.endDate) : null,
       location: data.location || null,
+      paymentDueDate: data.paymentDueDate ? new Date(data.paymentDueDate) : null,
       notes: data.notes || null,
     },
   });
@@ -43,6 +45,7 @@ export async function updateSession(
     startDate?: string | null;
     endDate?: string | null;
     location?: string | null;
+    paymentDueDate?: string | null;
     notes?: string | null;
     status?: SessionStatus;
   },
@@ -53,6 +56,8 @@ export async function updateSession(
       ...data,
       startDate: data.startDate !== undefined ? (data.startDate ? new Date(data.startDate) : null) : undefined,
       endDate: data.endDate !== undefined ? (data.endDate ? new Date(data.endDate) : null) : undefined,
+      paymentDueDate:
+        data.paymentDueDate !== undefined ? (data.paymentDueDate ? new Date(data.paymentDueDate) : null) : undefined,
     },
   });
   revalidatePath("/sessions");

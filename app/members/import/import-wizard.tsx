@@ -64,7 +64,25 @@ async function parseFile(file: File): Promise<{ headers: string[]; rows: ParsedR
     return { headers, rows };
   }
 
-  throw new Error("Unsupported file type — please upload a .csv or .xlsx file.");
+  if (ext === "xls") {
+    // Loaded lazily — only the legacy binary Excel format needs this parser.
+    const XLSX = await import("xlsx");
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array" });
+    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+    const raw: unknown[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false, defval: "" });
+    const headers = (raw[0] ?? []).map((h) => String(h ?? "").trim());
+    const rows: ParsedRow[] = raw.slice(1).map((row) => {
+      const obj: ParsedRow = {};
+      headers.forEach((header, i) => {
+        obj[header] = String(row[i] ?? "").trim();
+      });
+      return obj;
+    });
+    return { headers, rows };
+  }
+
+  throw new Error("Unsupported file type — please upload a .csv, .xlsx, or .xls file.");
 }
 
 export function ImportWizard({
@@ -147,12 +165,12 @@ export function ImportWizard({
         <Card>
           <CardHeader>
             <CardTitle>Upload spreadsheet</CardTitle>
-            <CardDescription>.csv or .xlsx — first row must be column headers.</CardDescription>
+            <CardDescription>.csv, .xlsx, or .xls — first row must be column headers.</CardDescription>
           </CardHeader>
           <CardContent>
             <Input
               type="file"
-              accept=".csv,.xlsx"
+              accept=".csv,.xlsx,.xls"
               onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
             />
           </CardContent>

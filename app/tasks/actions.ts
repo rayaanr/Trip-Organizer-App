@@ -20,6 +20,19 @@ export async function listAllMembers() {
   return prisma.member.findMany({ orderBy: { fullName: "asc" } });
 }
 
+export async function listResponsibilityGroupValues(sessionId: string) {
+  return prisma.groupValue.findMany({
+    where: {
+      groupDefinition: {
+        kind: "RESPONSIBILITY",
+        OR: [{ scope: "GLOBAL" }, { scope: "SESSION", sessionId }],
+      },
+    },
+    include: { groupDefinition: true },
+    orderBy: { label: "asc" },
+  });
+}
+
 export async function getTask(id: string) {
   return prisma.task.findUnique({
     where: { id },
@@ -38,6 +51,7 @@ export async function createTask(data: {
   priority?: string;
   dueDate?: string;
   category?: string;
+  responsibilityGroupValueId?: string;
 }) {
   const task = await prisma.task.create({
     data: {
@@ -47,6 +61,7 @@ export async function createTask(data: {
       priority: data.priority || null,
       dueDate: data.dueDate ? new Date(data.dueDate) : null,
       category: data.category || null,
+      responsibilityGroupValueId: data.responsibilityGroupValueId || null,
     },
   });
   revalidatePath("/tasks");
@@ -62,6 +77,7 @@ export async function updateTask(
     priority?: string | null;
     dueDate?: string | null;
     category?: string | null;
+    responsibilityGroupValueId?: string | null;
   },
 ) {
   const updateData: Record<string, unknown> = {

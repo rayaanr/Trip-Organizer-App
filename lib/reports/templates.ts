@@ -126,7 +126,7 @@ export function renderMemberSummaryHtml(data: MemberSummaryData): string {
 }
 
 export function renderGroupBroadcastHtml(data: GroupBroadcastData): string {
-  const { session, groupDefinitionName, groupValueLabel, members, responsibility } = data;
+  const { session, groupDefinitionName, groupValueLabel, members, responsibilities } = data;
 
   const memberRows = members
     .map(
@@ -148,11 +148,16 @@ export function renderGroupBroadcastHtml(data: GroupBroadcastData): string {
   </div>
 
   ${
-    responsibility
+    responsibilities.length
       ? `<div class="section">
-          <h2>Responsibility</h2>
-          <p><strong>${escapeHtml(responsibility.title)}</strong> <span class="muted">(${escapeHtml(responsibility.status.replace("_", " "))})</span></p>
-          ${responsibility.description ? `<p class="muted">${escapeHtml(responsibility.description)}</p>` : ""}
+          <h2>Responsibilit${responsibilities.length === 1 ? "y" : "ies"}</h2>
+          ${responsibilities
+            .map(
+              (r) => `
+          <p><strong>${escapeHtml(r.title)}</strong> <span class="muted">(${escapeHtml(r.status.replace("_", " "))})</span></p>
+          ${r.description ? `<p class="muted">${escapeHtml(r.description)}</p>` : ""}`,
+            )
+            .join("")}
         </div>`
       : ""
   }

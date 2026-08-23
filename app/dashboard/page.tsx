@@ -93,6 +93,14 @@ export default async function DashboardPage() {
               label="Members with outstanding balance"
               tone="warn"
             />
+            {data.financial.paymentDueDate && (
+              <StatLink
+                href="/payments?filter=outstanding"
+                value={data.financial.overdueBalanceCount}
+                label={`Overdue (past ${data.financial.paymentDueDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })})`}
+                tone="warn"
+              />
+            )}
             <StatLink href="/members" value={data.financial.activeSponsorshipCount} label="Active sponsorships" />
           </CardContent>
         </Card>

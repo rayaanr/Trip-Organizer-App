@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
 export async function buildGroupBroadcastData(groupValueId: string, sessionId: string) {
-  const [groupValue, session, assignments] = await Promise.all([
+  const [groupValue, session, assignments, tasks] = await Promise.all([
     prisma.groupValue.findUniqueOrThrow({
       where: { id: groupValueId },
       include: { groupDefinition: true },
@@ -11,17 +11,11 @@ export async function buildGroupBroadcastData(groupValueId: string, sessionId: s
       where: { groupValueId, sessionId },
       include: { member: { include: { participations: { where: { sessionId } } } } },
     }),
+    prisma.task.findMany({
+      where: { sessionId, responsibilityGroupValueId: groupValueId },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
-
-  let responsibility: { title: string; description: string | null; status: string } | null = null;
-  if (groupValue.groupDefinition.kind === "RESPONSIBILITY") {
-    const task = await prisma.task.findFirst({
-      where: { sessionId, category: groupValue.label },
-    });
-    if (task) {
-      responsibility = { title: task.title, description: task.description, status: task.status };
-    }
-  }
 
   return {
     session,
@@ -32,7 +26,7 @@ export async function buildGroupBroadcastData(groupValueId: string, sessionId: s
       relationLabel: a.relationLabel,
       pickupLocation: a.member.participations[0]?.pickupLocationOverride ?? a.member.pickupLocation,
     })),
-    responsibility,
+    responsibilities: tasks.map((t) => ({ title: t.title, description: t.description, status: t.status })),
   };
 }
 

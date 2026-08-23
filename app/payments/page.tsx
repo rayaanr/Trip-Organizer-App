@@ -44,6 +44,17 @@ export default async function PaymentsPage({
           <h1 className="text-2xl font-semibold tracking-tight">Payments</h1>
           <p className="text-sm text-muted-foreground">
             {session.name} ({session.year}) — balances and transaction history
+            {session.paymentDueDate && (
+              <>
+                {" "}
+                — due{" "}
+                {session.paymentDueDate.toLocaleDateString(undefined, {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </>
+            )}
           </p>
         </div>
         <PaymentForm sessionId={session.id} members={memberOptions} />
@@ -56,6 +67,7 @@ export default async function PaymentsPage({
           sessionId={session.id}
           members={memberOptions}
           initialOutstandingOnly={filter === "outstanding"}
+          paymentDueDate={session.paymentDueDate}
         />
       </div>
 

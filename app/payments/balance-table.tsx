@@ -11,9 +11,14 @@ import type { Member } from "@/app/generated/prisma/client";
 
 type Balance = { memberId: string; memberName: string; totalCharged: number; totalPaid: number; balance: number };
 
-function statusFor(b: Balance): { label: string; className: string } {
+function isDueDatePast(dueDate: Date | null | undefined) {
+  return !!dueDate && dueDate.getTime() < Date.now();
+}
+
+function statusFor(b: Balance, isOverdue: boolean): { label: string; className: string } {
   if (b.totalCharged === 0) return { label: "No charges", className: "bg-muted text-muted-foreground" };
   if (b.balance <= 0) return { label: "Paid in full", className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" };
+  if (isOverdue) return { label: "Overdue", className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" };
   if (b.totalPaid > 0) return { label: "Partial", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" };
   return { label: "Unpaid", className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" };
 }
@@ -23,12 +28,15 @@ export function BalanceTable({
   sessionId,
   members,
   initialOutstandingOnly,
+  paymentDueDate,
 }: {
   balances: Balance[];
   sessionId: string;
   members: Pick<Member, "id" | "fullName">[];
   initialOutstandingOnly?: boolean;
+  paymentDueDate?: Date | null;
 }) {
+  const isPastDue = isDueDatePast(paymentDueDate);
   const [outstandingOnly, setOutstandingOnly] = useState(initialOutstandingOnly ?? false);
   const filtered = useMemo(
     () => (outstandingOnly ? balances.filter((b) => b.balance > 0) : balances),
@@ -62,7 +70,7 @@ export function BalanceTable({
               </TableRow>
             )}
             {filtered.map((b) => {
-              const status = statusFor(b);
+              const status = statusFor(b, isPastDue);
               return (
                 <TableRow key={b.memberId}>
                   <TableCell className="font-medium">{b.memberName}</TableCell>
