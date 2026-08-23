@@ -1,0 +1,247 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  assignGroup,
+  removeGroupAssignment,
+  setParticipation,
+  setPickupOverride,
+  suggestPickupLocation,
+} from "@/app/members/actions";
+import { X, Plus } from "lucide-react";
+import type {
+  GroupDefinition,
+  GroupValue,
+  Member,
+  MemberGroupAssignment,
+  MemberSessionParticipation,
+  ParticipationStatus,
+} from "@/app/generated/prisma/client";
+
+const STATUSES: ParticipationStatus[] = ["PARTICIPATING", "NOT_PARTICIPATING", "TENTATIVE", "WAITLISTED"];
+
+type MemberWithRelations = Member & {
+  participations: MemberSessionParticipation[];
+  groupAssignments: (MemberGroupAssignment & { groupValue: GroupValue & { groupDefinition: GroupDefinition } })[];
+};
+
+export function MemberDetailSheet({
+  member,
+  sessionId,
+  assignableDefinitions,
+  open,
+  onOpenChange,
+}: {
+  member: MemberWithRelations | null;
+  sessionId: string;
+  assignableDefinitions: (GroupDefinition & { values: GroupValue[] })[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [selectedDefId, setSelectedDefId] = useState<string>("");
+  const [selectedValueId, setSelectedValueId] = useState<string>("");
+  const [relationLabel, setRelationLabel] = useState("");
+  const [pickupValue, setPickupValue] = useState(member?.participations[0]?.pickupLocationOverride ?? "");
+  const [pickupSuggestion, setPickupSuggestion] = useState<string | null>(null);
+
+  if (!member) return null;
+
+  const participation = member.participations[0];
+  const selectedDef = assignableDefinitions.find((d) => d.id === selectedDefId);
+
+  function refresh() {
+    router.refresh();
+  }
+
+  function handleStatusChange(value: ParticipationStatus | null) {
+    if (!value || !member) return;
+    startTransition(async () => {
+      await setParticipation(member.id, sessionId, value);
+      toast.success(`Status set to ${value}.`);
+      refresh();
+    });
+  }
+
+  async function handleAddAssignment() {
+    if (!selectedValueId || !member) return;
+    startTransition(async () => {
+      await assignGroup(member.id, sessionId, selectedValueId, relationLabel || undefined);
+      toast.success("Group assigned.");
+      setSelectedDefId("");
+      setSelectedValueId("");
+      setRelationLabel("");
+      refresh();
+
+      if (selectedDef?.kind === "ROOT_STRUCTURAL") {
+        const suggestion = await suggestPickupLocation(selectedValueId, sessionId, member.id);
+        if (suggestion) setPickupSuggestion(suggestion);
+      }
+    });
+  }
+
+  function handleRemoveAssignment(assignmentId: string) {
+    startTransition(async () => {
+      await removeGroupAssignment(assignmentId);
+      refresh();
+    });
+  }
+
+  function handleSavePickup() {
+    if (!member) return;
+    startTransition(async () => {
+      await setPickupOverride(member.id, sessionId, pickupValue || null);
+      toast.success("Pickup location saved.");
+      refresh();
+    });
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>{member.fullName}</SheetTitle>
+          <SheetDescription>{member.phone || member.nicNo || "No contact info on file"}</SheetDescription>
+        </SheetHeader>
+
+        <div className="space-y-6 overflow-y-auto px-4 pb-4">
+          <div className="space-y-2">
+            <Label>Participation status</Label>
+            <Select
+              value={participation?.status ?? "TENTATIVE"}
+              onValueChange={handleStatusChange}
+              disabled={isPending}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s.replace("_", " ")}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <Label>Group assignments</Label>
+            <div className="flex flex-wrap gap-2">
+              {member.groupAssignments.length === 0 && (
+                <p className="text-sm text-muted-foreground">No groups assigned yet.</p>
+              )}
+              {member.groupAssignments.map((a) => (
+                <Badge key={a.id} variant="secondary" className="gap-1.5 py-1 pl-2.5 pr-1 font-normal">
+                  {a.groupValue.groupDefinition.name}: {a.groupValue.label}
+                  {a.relationLabel && ` — ${a.relationLabel}`}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAssignment(a.id)}
+                    className="rounded-full p-0.5 hover:bg-background/60"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+
+            <div className="space-y-2 rounded-md border p-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Select
+                  value={selectedDefId}
+                  onValueChange={(v) => {
+                    setSelectedDefId(v ?? "");
+                    setSelectedValueId("");
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Group" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignableDefinitions.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={selectedValueId} onValueChange={(v) => setSelectedValueId(v ?? "")} disabled={!selectedDef}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Value" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectedDef?.values.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedDef?.kind === "ROOT_STRUCTURAL" && (
+                <Input
+                  placeholder="Relation label (e.g. Head of Family, Spouse, Child)"
+                  value={relationLabel}
+                  onChange={(e) => setRelationLabel(e.target.value)}
+                />
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                onClick={handleAddAssignment}
+                disabled={!selectedValueId || isPending}
+              >
+                <Plus className="size-4" />
+                Assign
+              </Button>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <Label htmlFor="pickupOverride">Pickup location (this session)</Label>
+            <Input
+              id="pickupOverride"
+              value={pickupValue}
+              onChange={(e) => setPickupValue(e.target.value)}
+              placeholder={member.pickupLocation ?? "No default set"}
+            />
+            {pickupSuggestion && pickupSuggestion !== pickupValue && (
+              <button
+                type="button"
+                className="text-xs text-primary underline underline-offset-2"
+                onClick={() => setPickupValue(pickupSuggestion)}
+              >
+                Use suggested: {pickupSuggestion} (from same root group)
+              </button>
+            )}
+            <Button size="sm" variant="outline" onClick={handleSavePickup} disabled={isPending}>
+              Save pickup location
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

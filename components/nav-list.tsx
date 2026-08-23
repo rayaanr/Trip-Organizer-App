@@ -16,7 +16,7 @@ import {
 export const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: false },
   { href: "/sessions", label: "Sessions", icon: CalendarRange, enabled: true },
-  { href: "/members", label: "Members", icon: Users, enabled: false },
+  { href: "/members", label: "Members", icon: Users, enabled: true },
   { href: "/groups", label: "Groups", icon: Tags, enabled: true },
   { href: "/config", label: "Config", icon: SlidersHorizontal, enabled: false },
   { href: "/payments", label: "Payments", icon: Wallet, enabled: false },
