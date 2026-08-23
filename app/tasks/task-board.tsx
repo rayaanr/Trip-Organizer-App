@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { X } from "lucide-react";
 import { updateTask } from "@/app/tasks/actions";
 import { cn } from "@/lib/utils";
 import type { Member, Task, TaskAssignee, TaskChecklistItem, TaskComment, TaskStatus } from "@/app/generated/prisma/client";
@@ -27,15 +28,23 @@ const STATUS_STYLES: Record<TaskStatus, string> = {
 };
 
 type GroupBy = "status" | "assignee" | "category";
+type BoardFilter = "overdue" | "unassigned";
 
 function isOverdue(task: TaskWithRelations) {
   return task.dueDate != null && task.status !== "DONE" && new Date(task.dueDate) < new Date();
 }
 
-export function TaskBoard({ tasks }: { tasks: TaskWithRelations[] }) {
+export function TaskBoard({
+  tasks,
+  initialFilter,
+}: {
+  tasks: TaskWithRelations[];
+  initialFilter?: BoardFilter;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [groupBy, setGroupBy] = useState<GroupBy>("status");
+  const [activeFilter, setActiveFilter] = useState<BoardFilter | undefined>(initialFilter);
 
   const stats = useMemo(() => {
     const total = tasks.length;
@@ -51,17 +60,23 @@ export function TaskBoard({ tasks }: { tasks: TaskWithRelations[] }) {
     };
   }, [tasks]);
 
+  const visibleTasks = useMemo(() => {
+    if (activeFilter === "overdue") return tasks.filter(isOverdue);
+    if (activeFilter === "unassigned") return tasks.filter((t) => t.assignees.length === 0);
+    return tasks;
+  }, [tasks, activeFilter]);
+
   const groups = useMemo(() => {
     if (groupBy === "status") {
       return STATUSES.map((s) => ({
         key: s,
         label: s.replace("_", " "),
-        tasks: tasks.filter((t) => t.status === s),
+        tasks: visibleTasks.filter((t) => t.status === s),
       }));
     }
     if (groupBy === "assignee") {
       const map = new Map<string, { label: string; tasks: TaskWithRelations[] }>();
-      for (const t of tasks) {
+      for (const t of visibleTasks) {
         if (t.assignees.length === 0) {
           const g = map.get("__unassigned__") ?? { label: "Unassigned", tasks: [] };
           g.tasks.push(t);
@@ -78,12 +93,12 @@ export function TaskBoard({ tasks }: { tasks: TaskWithRelations[] }) {
     }
     // category
     const map = new Map<string, TaskWithRelations[]>();
-    for (const t of tasks) {
+    for (const t of visibleTasks) {
       const key = t.category || "Uncategorized";
       map.set(key, [...(map.get(key) ?? []), t]);
     }
     return Array.from(map.entries()).map(([key, ts]) => ({ key, label: key, tasks: ts }));
-  }, [tasks, groupBy]);
+  }, [visibleTasks, groupBy]);
 
   function handleStatusChange(taskId: string, status: TaskStatus) {
     startTransition(async () => {
@@ -107,14 +122,22 @@ export function TaskBoard({ tasks }: { tasks: TaskWithRelations[] }) {
             </span>{" "}
             <span className="text-muted-foreground">done</span>
           </span>
-          <span className={cn(stats.overdue > 0 && "text-red-600 dark:text-red-400")}>
+          <button
+            type="button"
+            className={cn("hover:underline", stats.overdue > 0 && "text-red-600 dark:text-red-400")}
+            onClick={() => setActiveFilter((f) => (f === "overdue" ? undefined : "overdue"))}
+          >
             <span className="font-medium tabular-nums">{stats.overdue}</span>{" "}
             <span className={stats.overdue > 0 ? "" : "text-muted-foreground"}>overdue</span>
-          </span>
-          <span>
+          </button>
+          <button
+            type="button"
+            className="hover:underline"
+            onClick={() => setActiveFilter((f) => (f === "unassigned" ? undefined : "unassigned"))}
+          >
             <span className="font-medium tabular-nums">{stats.unassigned}</span>{" "}
             <span className="text-muted-foreground">unassigned</span>
-          </span>
+          </button>
         </div>
         <Select value={groupBy} onValueChange={(v) => setGroupBy((v as GroupBy) ?? "status")}>
           <SelectTrigger size="sm" className="w-[160px]">
@@ -129,6 +152,18 @@ export function TaskBoard({ tasks }: { tasks: TaskWithRelations[] }) {
           </SelectContent>
         </Select>
       </div>
+
+      {activeFilter && (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Filtered to:</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium text-accent-foreground">
+            {activeFilter}
+            <button type="button" onClick={() => setActiveFilter(undefined)} className="rounded-full hover:opacity-70">
+              <X className="size-3" />
+            </button>
+          </span>
+        </div>
+      )}
 
       <div className="flex gap-4 overflow-x-auto pb-2">
         {groups.map((group) => (

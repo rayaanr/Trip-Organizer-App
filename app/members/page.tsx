@@ -7,7 +7,12 @@ import { MembersTable } from "@/app/members/members-table";
 import { Button } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 
-export default async function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; group?: string }>;
+}) {
+  const { status, group } = await searchParams;
   const session = await getCurrentSession();
 
   if (!session) {
@@ -62,6 +67,8 @@ export default async function MembersPage() {
           assignableDefinitions={assignableDefinitions}
           sponsorships={sponsorships}
           costComponents={costComponents}
+          initialStatusFilter={status}
+          initialRootGroupFilter={group}
         />
       )}
     </div>

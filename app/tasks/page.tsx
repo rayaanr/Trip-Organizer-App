@@ -4,7 +4,12 @@ import { listTasks } from "@/app/tasks/actions";
 import { TaskForm } from "@/app/tasks/task-form";
 import { TaskBoard } from "@/app/tasks/task-board";
 
-export default async function TasksPage() {
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
+  const { filter } = await searchParams;
   const session = await getCurrentSession();
 
   if (!session) {
@@ -40,7 +45,7 @@ export default async function TasksPage() {
           No tasks yet. Create one to start tracking trip responsibilities.
         </div>
       ) : (
-        <TaskBoard tasks={tasks} />
+        <TaskBoard tasks={tasks} initialFilter={filter === "overdue" || filter === "unassigned" ? filter : undefined} />
       )}
     </div>
   );

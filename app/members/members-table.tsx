@@ -49,6 +49,8 @@ export function MembersTable({
   assignableDefinitions,
   sponsorships,
   costComponents,
+  initialStatusFilter,
+  initialRootGroupFilter,
 }: {
   members: MemberWithRelations[];
   sessionId: string;
@@ -56,11 +58,15 @@ export function MembersTable({
   assignableDefinitions: (GroupDefinition & { values: GroupValue[] })[];
   sponsorships: SponsorshipWithRelations[];
   costComponents: CostComponent[];
+  initialStatusFilter?: string;
+  initialRootGroupFilter?: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [statusFilter, setStatusFilter] = useState<ParticipationStatus | "ALL">("ALL");
-  const [rootGroupFilter, setRootGroupFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<ParticipationStatus | "ALL">(
+    (initialStatusFilter as ParticipationStatus | "ALL") ?? "ALL",
+  );
+  const [rootGroupFilter, setRootGroupFilter] = useState<string>(initialRootGroupFilter ?? "ALL");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeMemberId, setActiveMemberId] = useState<string | null>(null);
   const [bulkGroupDefId, setBulkGroupDefId] = useState("");

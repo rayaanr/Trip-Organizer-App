@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 export const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: false },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true },
   { href: "/sessions", label: "Sessions", icon: CalendarRange, enabled: true },
   { href: "/members", label: "Members", icon: Users, enabled: true },
   { href: "/groups", label: "Groups", icon: Tags, enabled: true },

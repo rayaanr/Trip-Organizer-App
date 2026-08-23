@@ -7,7 +7,12 @@ import { TransactionLog } from "@/app/payments/transaction-log";
 import { PaymentForm } from "@/app/payments/payment-form";
 import { Separator } from "@/components/ui/separator";
 
-export default async function PaymentsPage() {
+export default async function PaymentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
+  const { filter } = await searchParams;
   const session = await getCurrentSession();
 
   if (!session) {
@@ -46,7 +51,12 @@ export default async function PaymentsPage() {
 
       <div className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Balances</h2>
-        <BalanceTable balances={balances} sessionId={session.id} members={memberOptions} />
+        <BalanceTable
+          balances={balances}
+          sessionId={session.id}
+          members={memberOptions}
+          initialOutstandingOnly={filter === "outstanding"}
+        />
       </div>
 
       <Separator />
