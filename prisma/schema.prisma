@@ -1,0 +1,309 @@
+// Full data model for the Tour Planner app — see 00-OVERVIEW.md for the
+// narrative description of each entity. Created in one migration now even
+// though this phase only uses Session/GroupDefinition/GroupValue, to avoid
+// painful migrations later.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Enums ----------
+
+enum SessionStatus {
+  PLANNING
+  ACTIVE
+  CLOSED
+}
+
+enum GroupScope {
+  GLOBAL
+  SESSION
+}
+
+enum GroupKind {
+  ROOT_STRUCTURAL
+  TAG
+  RESPONSIBILITY
+  BILLING_DIMENSION
+}
+
+enum ParticipationStatus {
+  PARTICIPATING
+  NOT_PARTICIPATING
+  TENTATIVE
+  WAITLISTED
+}
+
+enum CoverageType {
+  FULL
+  PARTIAL
+}
+
+enum AppliesPer {
+  PER_MEMBER
+  PER_ROOM
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+  BLOCKED
+}
+
+// ---------- Phase 1: Sessions & Group Library ----------
+
+model Session {
+  id         String        @id @default(cuid())
+  name       String
+  year       Int
+  status     SessionStatus @default(PLANNING)
+  startDate  DateTime?
+  endDate    DateTime?
+  location   String?
+  notes      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  groupDefinitions GroupDefinition[]
+  groupAssignments MemberGroupAssignment[]
+  participations   MemberSessionParticipation[]
+  sponsorships     MemberSponsorship[]
+  costComponents   CostComponent[]
+  memberCharges    MemberCharge[]
+  payments         PaymentTransaction[]
+  tasks            Task[]
+}
+
+model GroupDefinition {
+  id          String     @id @default(cuid())
+  name        String
+  scope       GroupScope @default(GLOBAL)
+  kind        GroupKind
+  sessionId   String?
+  session     Session?   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  values             GroupValue[]
+  costComponentDimensions CostComponentDimension[]
+}
+
+model GroupValue {
+  id                String          @id @default(cuid())
+  groupDefinitionId String
+  groupDefinition   GroupDefinition @relation(fields: [groupDefinitionId], references: [id], onDelete: Cascade)
+  label             String
+  sortOrder         Int             @default(0)
+
+  memberAssignments MemberGroupAssignment[]
+  rateKeys          CostComponentRateKey[]
+}
+
+// ---------- Phase 2: Members ----------
+
+model Member {
+  id             String  @id @default(cuid())
+  fullName       String
+  nicNo          String?
+  dob            DateTime?
+  phone          String?
+  pickupLocation String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  groupAssignments   MemberGroupAssignment[]
+  participations     MemberSessionParticipation[]
+  sponsorshipsAsDependent MemberSponsorship[] @relation("DependentSponsorships")
+  sponsorshipsAsSponsor   MemberSponsorship[] @relation("SponsorSponsorships")
+  charges            MemberCharge[]        @relation("MemberCharges")
+  chargesPaid        MemberCharge[]        @relation("PayerCharges")
+  payments           PaymentTransaction[]
+  taskAssignments    TaskAssignee[]
+}
+
+model MemberGroupAssignment {
+  id             String    @id @default(cuid())
+  memberId       String
+  member         Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId      String
+  session        Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  groupValueId   String
+  groupValue     GroupValue @relation(fields: [groupValueId], references: [id], onDelete: Cascade)
+  assignedAt     DateTime  @default(now())
+  relationLabel  String?
+}
+
+model MemberSessionParticipation {
+  id                     String               @id @default(cuid())
+  memberId               String
+  member                 Member               @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId              String
+  session                Session              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status                 ParticipationStatus  @default(TENTATIVE)
+  pickupLocationOverride String?
+  decidedAt              DateTime?
+  notes                  String?
+
+  @@unique([memberId, sessionId])
+}
+
+model ImportTemplate {
+  id            String   @id @default(cuid())
+  name          String
+  columnMapping String
+  createdAt     DateTime @default(now())
+}
+
+// ---------- Phase 3: Sponsorship ----------
+
+model MemberSponsorship {
+  id                String   @id @default(cuid())
+  sessionId         String
+  session           Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  dependentMemberId String
+  dependent         Member   @relation("DependentSponsorships", fields: [dependentMemberId], references: [id], onDelete: Cascade)
+  sponsorMemberId   String
+  sponsor           Member   @relation("SponsorSponsorships", fields: [sponsorMemberId], references: [id], onDelete: Cascade)
+  relationshipNote  String?
+  coversCustodial   Boolean  @default(false)
+  notes             String?
+
+  coverage SponsorshipCoverage[]
+}
+
+model SponsorshipCoverage {
+  id               String            @id @default(cuid())
+  sponsorshipId    String
+  sponsorship      MemberSponsorship @relation(fields: [sponsorshipId], references: [id], onDelete: Cascade)
+  costComponentId  String?
+  costComponent    CostComponent?    @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
+  coverageType     CoverageType
+  amount           Float?
+}
+
+// ---------- Phase 4: Session Config & Pricing ----------
+
+model CostComponent {
+  id         String     @id @default(cuid())
+  sessionId  String
+  session    Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  name       String
+  mandatory  Boolean    @default(true)
+  appliesPer AppliesPer @default(PER_MEMBER)
+  notes      String?
+
+  dimensions CostComponentDimension[]
+  rates      CostComponentRate[]
+  charges    MemberCharge[]
+  sponsorshipCoverage SponsorshipCoverage[]
+}
+
+model CostComponentDimension {
+  id                String          @id @default(cuid())
+  costComponentId   String
+  costComponent     CostComponent   @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
+  groupDefinitionId String
+  groupDefinition   GroupDefinition @relation(fields: [groupDefinitionId], references: [id], onDelete: Cascade)
+  order             Int             @default(0)
+}
+
+model CostComponentRate {
+  id              String        @id @default(cuid())
+  costComponentId String
+  costComponent   CostComponent @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
+  amount          Float
+
+  keys CostComponentRateKey[]
+}
+
+model CostComponentRateKey {
+  id           String            @id @default(cuid())
+  rateId       String
+  rate         CostComponentRate @relation(fields: [rateId], references: [id], onDelete: Cascade)
+  groupValueId String
+  groupValue   GroupValue        @relation(fields: [groupValueId], references: [id], onDelete: Cascade)
+}
+
+model MemberCharge {
+  id              String        @id @default(cuid())
+  memberId        String
+  member          Member        @relation("MemberCharges", fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId       String
+  session         Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  costComponentId String
+  costComponent   CostComponent @relation(fields: [costComponentId], references: [id], onDelete: Cascade)
+  amount          Float
+  payerMemberId   String?
+  payer           Member?       @relation("PayerCharges", fields: [payerMemberId], references: [id])
+  computedAt      DateTime      @default(now())
+}
+
+// ---------- Phase 5: Payments ----------
+
+model PaymentTransaction {
+  id        String   @id @default(cuid())
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  amount    Float
+  date      DateTime @default(now())
+  method    String?
+  note      String?
+}
+
+// ---------- Phase 6: Tasks ----------
+
+model Task {
+  id          String     @id @default(cuid())
+  sessionId   String
+  session     Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      TaskStatus @default(NOT_STARTED)
+  priority    String?
+  dueDate     DateTime?
+  category    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  completedAt DateTime?
+
+  assignees      TaskAssignee[]
+  checklistItems TaskChecklistItem[]
+  comments       TaskComment[]
+}
+
+model TaskAssignee {
+  id       String @id @default(cuid())
+  taskId   String
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  memberId String
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, memberId])
+}
+
+model TaskChecklistItem {
+  id        String  @id @default(cuid())
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label     String
+  isDone    Boolean @default(false)
+  sortOrder Int     @default(0)
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  note      String
+  createdAt DateTime @default(now())
+}
