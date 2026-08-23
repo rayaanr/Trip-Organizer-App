@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
@@ -25,6 +26,8 @@ export const NAV_ITEMS = [
 ];
 
 export function NavList() {
+  const pathname = usePathname();
+
   return (
     <nav className="flex-1 space-y-1 p-3">
       {NAV_ITEMS.map((item) => {
@@ -41,6 +44,7 @@ export function NavList() {
             </div>
           );
         }
+        const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <Link
             key={item.href}
@@ -48,6 +52,7 @@ export function NavList() {
             className={cn(
               "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
               "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              isActive && "bg-sidebar-accent text-sidebar-accent-foreground",
             )}
           >
             <Icon className="size-4" />
